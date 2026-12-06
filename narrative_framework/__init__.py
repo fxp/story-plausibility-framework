@@ -32,12 +32,18 @@ from .model import (
 from .kb import NarrativeKB
 from .ontology import Ontology, Issue
 from .extractor import Extractor, extract_story
+from .llm_extractor import (
+    build_story, chat, extract_book, extract_story as llm_extract_story,
+    get_config, merge_stories, split_text,
+)
 from .verdict import analyze, verdict, probabilistic_verdict, render_probabilistic
 
 __all__ = [
     "ActionTemplate", "Axiom", "Character", "Event", "F", "Fact",
     "FunctionAxiom", "ImplicationAxiom", "MutexAxiom", "Report",
     "Resource", "ResourceEffect", "Story", "Violation", "NarrativeKB",
-    "Ontology", "Issue", "Extractor", "extract_story", "analyze", "verdict",
-    "probabilistic_verdict", "render_probabilistic",
+    "Ontology", "Issue", "Extractor", "extract_story",
+    "build_story", "chat", "extract_book", "llm_extract_story",
+    "get_config", "merge_stories", "split_text",
+    "analyze", "verdict", "probabilistic_verdict", "render_probabilistic",
 ]

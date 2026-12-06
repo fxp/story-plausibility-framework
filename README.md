@@ -46,6 +46,7 @@ print(verdict(story))       # 可读结论
                    ontology_check.py  —— ⑥ 概念分类一致性（描述逻辑）
 第 3 层 统一知识库  model.py + kb.py  —— 共享中间表示（Fact/Event/Story/NarrativeKB）
 第 2 层 抽取层      extractor.py      —— 规则式事件抽取（文本 -> Event）
+                   llm_extractor.py  —— LLM 抽取（自由文本 -> Story，Ollama Cloud）
 第 1 层 文本层      （原始小说文本）
 ```
 
@@ -102,6 +103,7 @@ narrative_framework/
   ontology.py     描述逻辑推理器（纯 Python ALC 片段）
   ontology_check.py ⑥ 本体一致性检验器
   extractor.py    NLP 事件抽取层（规则式）
+  llm_extractor.py LLM 抽取后端（Ollama Cloud，自由文本 -> Story）
   verdict.py      判定层（汇总）
 examples/
   story_sound.py      自洽故事示例
@@ -111,6 +113,7 @@ examples/
   ontology_demo.py    描述逻辑本体示例
   nlp_demo.py         分词/指代消解 + 概率化判定示例
   three_body.py       三体已知争议点形式化检验示例
+  llm_extract_demo.py LLM 抽取后端示例（需配置 Ollama API key）
 ```
 
 ## 依赖
@@ -118,4 +121,20 @@ examples/
 - 核心框架：纯 Python 标准库，无第三方依赖。
 - `z3check.py`（数值/时间约束）：需 `pip install z3-solver`。
 - 抽取层中文分词（`tokenize=True`）：需 `pip install jieba`。
-- 描述逻辑与抽取层（不含分词）：纯 Python，无第三方依赖。
+- `llm_extractor.py`（LLM 抽取）：需 Ollama Cloud API key，配置见 `.env.example`。
+- 描述逻辑与规则抽取层（不含分词）：纯 Python，无第三方依赖。
+
+## LLM 抽取后端（让框架读真实小说）
+
+`llm_extractor.py` 调用 Ollama Cloud 把自由文本抽取为 Story：
+
+```python
+from narrative_framework import llm_extractor, verdict
+story = llm_extractor.extract_story("爱丽丝前往城堡，杀死了恶龙。")
+print(verdict(story))
+```
+
+- 配置：复制 `.env.example` 为 `.env`，填入 `OLLAMA_API_KEY`（`.env` 已被 gitignore）。
+- 分析整本书：`python -m narrative_framework.llm_extractor 书.txt --chunk-size 2000`
+  （自动分块抽取后合并，再跑全部检验器）。
+- 抽取原则：忠于原文、不补全信息，把"漏洞"留给下游检验器发现。
