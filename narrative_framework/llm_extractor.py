@@ -30,7 +30,7 @@ from typing import Any, Optional
 from .model import Character, Event, Fact, F, MutexAxiom, Story
 
 DEFAULT_BASE_URL = "https://ollama.com/v1"
-DEFAULT_MODEL = "deepseek-v4-pro:0813"
+DEFAULT_MODEL = "glm-5.4"
 
 
 # ---------------------------------------------------------------------------
@@ -65,9 +65,14 @@ def get_config() -> tuple[str, str, str]:
 
 
 def chat(messages: list[dict], json_mode: bool = True,
-         temperature: float = 0.0, max_tokens: Optional[int] = None) -> str:
-    """调用 Ollama Cloud 的 OpenAI 兼容 /chat/completions，返回文本内容。"""
-    base_url, model, api_key = get_config()
+         temperature: float = 0.0, max_tokens: Optional[int] = None,
+         model: Optional[str] = None) -> str:
+    """调用 Ollama Cloud 的 OpenAI 兼容 /chat/completions，返回文本内容。
+
+    model 为空时使用配置（环境变量 OLLAMA_MODEL 或 .env）中的模型。
+    """
+    base_url, cfg_model, api_key = get_config()
+    model = model or cfg_model
     if not api_key:
         raise RuntimeError("未找到 API key：请设置 OLLAMA_API_KEY 环境变量或写入 .env")
 
@@ -230,8 +235,8 @@ def _extract_prompt(text: str) -> list[dict]:
 # 抽取入口
 # ---------------------------------------------------------------------------
 
-def _extract_json(text: str) -> dict:
-    raw = chat(_extract_prompt(text), json_mode=True, temperature=0.0)
+def _extract_json(text: str, model: Optional[str] = None) -> dict:
+    raw = chat(_extract_prompt(text), json_mode=True, temperature=0.0, model=model)
     # 剥离可能的 markdown 代码围栏
     raw = raw.strip()
     if raw.startswith("```"):
@@ -287,9 +292,9 @@ def build_story(payload: dict) -> Story:
     )
 
 
-def extract_story(text: str) -> Story:
-    """从一段叙事文本抽取一个 Story。"""
-    payload = _extract_json(text)
+def extract_story(text: str, model: Optional[str] = None) -> Story:
+    """从一段叙事文本抽取一个 Story。model 可覆盖默认模型。"""
+    payload = _extract_json(text, model=model)
     return build_story(payload)
 
 
