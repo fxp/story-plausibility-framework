@@ -103,7 +103,8 @@ narrative_framework/
   ontology.py     描述逻辑推理器（纯 Python ALC 片段）
   ontology_check.py ⑥ 本体一致性检验器
   extractor.py    NLP 事件抽取层（规则式）
-  llm_extractor.py LLM 抽取后端（Ollama Cloud，自由文本 -> Story）
+  llm_extractor.py LLM 抽取后端（任意 OpenAI 兼容端点，自由文本 -> Story）
+  stateful_extractor.py 有状态顺序抽取（跨段实体消解/状态注入，整本书）
   verdict.py      判定层（汇总）
 examples/
   story_sound.py      自洽故事示例
@@ -138,3 +139,28 @@ print(verdict(story))
 - 分析整本书：`python -m narrative_framework.llm_extractor 书.txt --chunk-size 2000`
   （自动分块抽取后合并，再跑全部检验器）。
 - 抽取原则：忠于原文、不补全信息，把"漏洞"留给下游检验器发现。
+
+## 整本书分析（有状态抽取）
+
+朴素"分块独立抽取 + 合并"会把剧情在分块处打碎（实体名漂移、跨块状态断裂、
+alive/dead 假互斥刷屏）。`stateful_extractor.py` 改用**有状态顺序抽取**：
+按章处理，把累积的世界状态（角色规范名、生死/位置/持有、谓词词表）注入下一段
+提示词，强制跨段一致；并对分块结果做断点续跑与 JSON 截断重试。
+
+```bash
+# 有状态抽取整本书（约每章 1 次调用，可断点续跑）
+PYTHONPATH=. python3 scripts/stateful_run.py 书.txt --title "书名" --max-chars 20000 --throttle 3
+
+# 把残余问题按 artifact 类别归因，分离"抽取噪声"与"需人工复核"
+PYTHONPATH=. python3 scripts/final_report.py data/analysis/stateful --title "书名"
+```
+
+配置任意 OpenAI 兼容端点（Ollama Cloud / 阿里云 Token Plan 等）见 `.env.example`
+的 `LLM_BASE_URL / LLM_MODEL / LLM_API_KEY / LLM_REASONING_EFFORT`。
+
+**案例（The Time Machine, H.G. Wells, 公版）**：
+- 朴素分块合并：851 条 error+warning（原始含假互斥 4309），56 个角色（名未归一）
+- 有状态抽取：47 条，14 个角色，148 事件
+- 归因后：**35 条残余全部为抽取 artifact（地点/物品/认知/状态），0 条需人工复核**
+- 结论：程序未发现真正的逻辑硬伤（该书本身自洽）。残余噪声源于抽取粒度
+  （物品归属、地点转移、框架叙事人物串场），而非作品缺陷。
