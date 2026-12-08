@@ -23,10 +23,13 @@ from narrative_framework.verdict import analyze                   # noqa: E402
 
 MOTIVATION_NOISE = {"NO_CAPABILITY", "GOAL_MISMATCH", "NO_GOAL", "ADD_REDUNDANT"}
 
-_POSSESSION = {"has", "owns", "carries", "holds", "wears", "holding"}
-_LOCATION = {"at", "in", "located", "at_location", "inside", "entered"}
-_LIFE = {"alive", "dead", "awake", "asleep", "醒着", "睡着"}
+_POSSESSION = {"has", "owns", "carries", "holds", "wears", "holding", "持有", "携带", "拿着"}
+_LOCATION = {"at", "in", "located", "at_location", "inside", "entered",
+             "靠近", "near", "proximity", "位于", "在"}
+_LIFE = {"alive", "dead", "awake", "asleep", "醒着", "睡着",
+         "昏倒", "fainted", "unconscious", "死亡", "死"}
 _EPISTEMIC = {"knows", "believes", "aware", "seen", "has_seen", "knows_about"}
+_STATE = {"中空", "hollow", "打开", "open", "破", "broken", "损坏", "intact"}
 
 
 def fact_predicate(msg: str):
@@ -59,6 +62,8 @@ def classify(v, event_action=None):
             return "生死状态", "存活状态跨段未承接"
         if p in _EPISTEMIC:
             return "认知建模", "知识前置未承接"
+        if p in _STATE:
+            return "物品/状态", "物体状态未跨段承接"
         return "其他(需复核)", f"未归类的谓词 {p}"
 
     return "其他(需复核)", "未归类的错误码"
