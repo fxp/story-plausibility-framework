@@ -53,14 +53,22 @@ def load_env(path: Optional[str] = None) -> dict[str, str]:
     return out
 
 
-def get_config() -> tuple[str, str, str]:
-    """返回 (base_url, model, api_key)。环境变量优先于 .env。"""
+def _merged_env() -> dict[str, str]:
     env: dict[str, str] = dict(os.environ)
     for k, v in load_env().items():
         env.setdefault(k, v)
-    base_url = env.get("OLLAMA_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
-    model = env.get("OLLAMA_MODEL", DEFAULT_MODEL)
-    api_key = env.get("OLLAMA_API_KEY", "")
+    return env
+
+
+def get_config() -> tuple[str, str, str]:
+    """返回 (base_url, model, api_key)。
+
+    优先使用通用 LLM_* 变量（可指向任意 OpenAI 兼容端点）；否则回退到 OLLAMA_*。
+    """
+    env = _merged_env()
+    base_url = (env.get("LLM_BASE_URL") or env.get("OLLAMA_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+    model = env.get("LLM_MODEL") or env.get("OLLAMA_MODEL") or DEFAULT_MODEL
+    api_key = env.get("LLM_API_KEY") or env.get("OLLAMA_API_KEY") or ""
     return base_url, model, api_key
 
 
@@ -86,6 +94,14 @@ def chat(messages: list[dict], json_mode: bool = True,
         payload["response_format"] = {"type": "json_object"}
     if max_tokens:
         payload["max_tokens"] = max_tokens
+    # 关闭/调整思考（部分模型支持 reasoning_effort；对抽取更省时省 token）
+    effort = _merged_env().get("LLM_REASONING_EFFORT")
+    if effort:
+        payload["reasoning_effort"] = effort
+    # 额外请求体参数（如 enable_thinking）
+    extra_json = _merged_env().get("LLM_EXTRA_JSON")
+    if extra_json:
+        payload.update(json.loads(extra_json))
 
     req = urllib.request.Request(
         f"{base_url}/chat/completions",
@@ -236,7 +252,7 @@ def _extract_prompt(text: str) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def _extract_json(text: str, model: Optional[str] = None) -> dict:
-    raw = chat(_extract_prompt(text), json_mode=True, temperature=0.0, model=model)
+    raw = chat(_extract_prompt(text), json_mode=True, temperature=0.0, model=model, max_tokens=8000)
     # 剥离可能的 markdown 代码围栏
     raw = raw.strip()
     if raw.startswith("```"):

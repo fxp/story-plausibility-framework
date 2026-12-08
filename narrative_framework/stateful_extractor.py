@@ -206,7 +206,7 @@ def _parse_json(raw: str) -> dict:
 def _call_with_retry(messages: list[dict], model: Optional[str], retries: int = 5) -> str:
     for attempt in range(1, retries + 1):
         try:
-            return llm_extractor.chat(messages, json_mode=True, model=model)
+            return llm_extractor.chat(messages, json_mode=True, model=model, max_tokens=8000)
         except Exception as e:  # noqa: BLE001
             msg = str(e)
             wait = 15 * attempt if "429" in msg else 5 * attempt
