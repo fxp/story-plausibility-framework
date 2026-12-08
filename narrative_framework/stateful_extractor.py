@@ -212,10 +212,13 @@ def _parse_json(raw: str) -> dict:
     return json.loads(raw)
 
 
-def _call_with_retry(messages: list[dict], model: Optional[str], retries: int = 5) -> str:
+def _call_with_retry(messages: list[dict], model: Optional[str],
+                     max_tokens: int = 24000, temperature: float = 0.0,
+                     retries: int = 5) -> str:
     for attempt in range(1, retries + 1):
         try:
-            return llm_extractor.chat(messages, json_mode=True, model=model, max_tokens=8000)
+            return llm_extractor.chat(messages, json_mode=True, model=model,
+                                      max_tokens=max_tokens, temperature=temperature)
         except Exception as e:  # noqa: BLE001
             msg = str(e)
             wait = 15 * attempt if "429" in msg else 5 * attempt
@@ -225,6 +228,26 @@ def _call_with_retry(messages: list[dict], model: Optional[str], retries: int = 
                 raise
             time.sleep(wait)
     raise RuntimeError("unreachable")
+
+
+def _extract_payload(messages: list[dict], model: Optional[str], parse_retries: int = 4) -> dict:
+    """调用 LLM 并解析 JSON；若输出被截断/非法，纠偏重试。"""
+    last: Optional[Exception] = None
+    for attempt in range(1, parse_retries + 1):
+        temp = 0.0 if attempt == 1 else 0.4  # 首次确定，重试打破确定性
+        raw = _call_with_retry(messages, model, max_tokens=24000, temperature=temp)
+        try:
+            return _parse_json(raw)
+        except json.JSONDecodeError as e:
+            last = e
+            print(f"  [JSON 不完整 {attempt}/{parse_retries}] {str(e)[:80]}，纠偏重试...",
+                  file=sys.stderr, flush=True)
+            messages = list(messages) + [{
+                "role": "user",
+                "content": "上次输出被截断，不是合法 JSON。请重新输出【完整合法】的 JSON："
+                           "保持简洁、避免冗长，确保所有括号与引号闭合。",
+            }]
+    raise last  # type: ignore[misc]
 
 
 # ---------------------------------------------------------------------------
@@ -252,8 +275,7 @@ def stateful_extract(text: str, model: Optional[str] = None,
         if cached:
             payload = json.load(open(path, encoding="utf-8"))
         else:
-            raw = _call_with_retry(_contextual_prompt(unit, state), model)
-            payload = _parse_json(raw)
+            payload = _extract_payload(_contextual_prompt(unit, state), model)
 
         payload = state.normalize_payload(payload)
         if path and not cached:
