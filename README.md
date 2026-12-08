@@ -164,3 +164,21 @@ PYTHONPATH=. python3 scripts/final_report.py data/analysis/stateful --title "书
 - 归因后：**35 条残余全部为抽取 artifact（地点/物品/认知/状态），0 条需人工复核**
 - 结论：程序未发现真正的逻辑硬伤（该书本身自洽）。残余噪声源于抽取粒度
   （物品归属、地点转移、框架叙事人物串场），而非作品缺陷。
+
+## Web App（浏览器界面 + 自配 LLM API）
+
+`webapp/` 提供一个可交互网页：用户自己填写 LLM 的 **Base URL / Model / API Key**，
+粘贴文本即可抽取 + 检验，并看到按 artifact 类别归因的报告（硬伤 / 残余 / 需复核）。
+
+```bash
+pip install -r requirements.txt          # 安装 Flask
+PYTHONPATH=. python3 webapp/app.py        # 启动，默认 http://127.0.0.1:8000
+```
+
+- **后端** `webapp/app.py`：`/api/test`（测试连接）、`/api/analyze`（后台任务）、
+  `/api/job/<id>`（进度轮询）。长文本走后台线程，前端轮询进度。
+- **前端** `webapp/static/`：原生 HTML/CSS/JS，无需构建。
+- **安全**：API Key 仅在浏览器与本机后端之间传递，随请求使用、**不落盘、不写日志**；
+  勾选"记住配置"时只存本机浏览器 localStorage。生产部署请置于 HTTPS 之后。
+
+支持任意 OpenAI 兼容端点（Ollama Cloud / 阿里云 Token Plan / OpenAI 等）。

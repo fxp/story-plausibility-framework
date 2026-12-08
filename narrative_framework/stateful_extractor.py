@@ -205,11 +205,12 @@ def _parse_json(raw: str) -> dict:
 
 def _call_with_retry(messages: list[dict], model: Optional[str],
                      max_tokens: int = 24000, temperature: float = 0.0,
-                     retries: int = 5) -> str:
+                     retries: int = 5, config=None) -> str:
     for attempt in range(1, retries + 1):
         try:
             return llm_extractor.chat(messages, json_mode=True, model=model,
-                                      max_tokens=max_tokens, temperature=temperature)
+                                      max_tokens=max_tokens, temperature=temperature,
+                                      config=config)
         except Exception as e:  # noqa: BLE001
             msg = str(e)
             wait = 15 * attempt if "429" in msg else 5 * attempt
@@ -221,12 +222,13 @@ def _call_with_retry(messages: list[dict], model: Optional[str],
     raise RuntimeError("unreachable")
 
 
-def _extract_payload(messages: list[dict], model: Optional[str], parse_retries: int = 4) -> dict:
+def _extract_payload(messages: list[dict], model: Optional[str],
+                     parse_retries: int = 4, config=None) -> dict:
     """调用 LLM 并解析 JSON；若输出被截断/非法，纠偏重试。"""
     last: Optional[Exception] = None
     for attempt in range(1, parse_retries + 1):
         temp = 0.0 if attempt == 1 else 0.4  # 首次确定，重试打破确定性
-        raw = _call_with_retry(messages, model, max_tokens=24000, temperature=temp)
+        raw = _call_with_retry(messages, model, max_tokens=24000, temperature=temp, config=config)
         try:
             return _parse_json(raw)
         except json.JSONDecodeError as e:
@@ -248,7 +250,8 @@ def _extract_payload(messages: list[dict], model: Optional[str], parse_retries: 
 def stateful_extract(text: str, model: Optional[str] = None,
                      out_dir: Optional[str] = None, max_chars: int = 8000,
                      throttle: float = 2.0, title: str = "未命名",
-                     progress: bool = True) -> Story:
+                     progress: bool = True, config=None,
+                     on_progress=None) -> Story:
     units = split_units(text, max_chars)
     state = WorldState()
     payloads: list[dict] = []
@@ -262,11 +265,13 @@ def stateful_extract(text: str, model: Optional[str] = None,
         if progress:
             tag = "续跑" if cached else "抽取"
             print(f"[{i + 1}/{len(units)}] {tag} {len(unit)} 字符...", file=sys.stderr, flush=True)
+        if on_progress:
+            on_progress(i + 1, len(units))
 
         if cached:
             payload = json.load(open(path, encoding="utf-8"))
         else:
-            payload = _extract_payload(_contextual_prompt(unit, state), model)
+            payload = _extract_payload(_contextual_prompt(unit, state), model, config=config)
 
         payload = state.normalize_payload(payload)
         if path and not cached:

@@ -33,9 +33,11 @@ from .kb import NarrativeKB
 from .ontology import Ontology, Issue
 from .extractor import Extractor, extract_story
 from .llm_extractor import (
+    LLMConfig,
     build_story, chat, extract_book, extract_story as llm_extract_story,
     get_config, merge_stories, split_text,
 )
+from .report import build_report, run_analysis, test_llm
 from .verdict import analyze, verdict, probabilistic_verdict, render_probabilistic
 
 __all__ = [
@@ -43,7 +45,8 @@ __all__ = [
     "FunctionAxiom", "ImplicationAxiom", "MutexAxiom", "Report",
     "Resource", "ResourceEffect", "Story", "Violation", "NarrativeKB",
     "Ontology", "Issue", "Extractor", "extract_story",
-    "build_story", "chat", "extract_book", "llm_extract_story",
+    "LLMConfig", "build_story", "chat", "extract_book", "llm_extract_story",
     "get_config", "merge_stories", "split_text",
+    "build_report", "run_analysis", "test_llm",
     "analyze", "verdict", "probabilistic_verdict", "render_probabilistic",
 ]

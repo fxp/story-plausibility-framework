@@ -25,12 +25,26 @@ import json
 import os
 import sys
 import urllib.request
+from dataclasses import dataclass
 from typing import Any, Optional
 
 from .model import Character, Event, Fact, F, MutexAxiom, Story
 
 DEFAULT_BASE_URL = "https://ollama.com/v1"
 DEFAULT_MODEL = "glm-5.4"
+
+
+@dataclass
+class LLMConfig:
+    """单次请求使用的 LLM 配置（供 Web App 等按请求传入，覆盖环境变量）。
+
+    api_key 只在本次调用内使用，不会被写入磁盘或日志。
+    """
+    base_url: str
+    model: str
+    api_key: str
+    reasoning_effort: Optional[str] = None
+    extra: Optional[dict] = None
 
 
 # ---------------------------------------------------------------------------
@@ -74,15 +88,27 @@ def get_config() -> tuple[str, str, str]:
 
 def chat(messages: list[dict], json_mode: bool = True,
          temperature: float = 0.0, max_tokens: Optional[int] = None,
-         model: Optional[str] = None) -> str:
-    """调用 Ollama Cloud 的 OpenAI 兼容 /chat/completions，返回文本内容。
+         model: Optional[str] = None, config: Optional["LLMConfig"] = None) -> str:
+    """调用 OpenAI 兼容的 /chat/completions，返回文本内容。
 
-    model 为空时使用配置（环境变量 OLLAMA_MODEL 或 .env）中的模型。
+    config 给定时使用其 base_url/model/api_key（按请求配置，互不干扰）；
+    否则回退到环境变量 / .env。
     """
-    base_url, cfg_model, api_key = get_config()
-    model = model or cfg_model
+    if config is not None:
+        base_url = config.base_url.rstrip("/")
+        api_key = config.api_key
+        model = model or config.model
+        effort = config.reasoning_effort
+        extra = config.extra
+    else:
+        base_url, cfg_model, api_key = get_config()
+        model = model or cfg_model
+        effort = _merged_env().get("LLM_REASONING_EFFORT")
+        extra_json = _merged_env().get("LLM_EXTRA_JSON")
+        extra = json.loads(extra_json) if extra_json else None
+
     if not api_key:
-        raise RuntimeError("未找到 API key：请设置 OLLAMA_API_KEY 环境变量或写入 .env")
+        raise RuntimeError("未提供 API key：请在 Web 界面填写，或设置 LLM_API_KEY 环境变量 / 写入 .env")
 
     payload: dict[str, Any] = {
         "model": model,
@@ -95,13 +121,11 @@ def chat(messages: list[dict], json_mode: bool = True,
     if max_tokens:
         payload["max_tokens"] = max_tokens
     # 关闭/调整思考（部分模型支持 reasoning_effort；对抽取更省时省 token）
-    effort = _merged_env().get("LLM_REASONING_EFFORT")
     if effort:
         payload["reasoning_effort"] = effort
     # 额外请求体参数（如 enable_thinking）
-    extra_json = _merged_env().get("LLM_EXTRA_JSON")
-    if extra_json:
-        payload.update(json.loads(extra_json))
+    if extra:
+        payload.update(extra)
 
     req = urllib.request.Request(
         f"{base_url}/chat/completions",
@@ -251,8 +275,10 @@ def _extract_prompt(text: str) -> list[dict]:
 # 抽取入口
 # ---------------------------------------------------------------------------
 
-def _extract_json(text: str, model: Optional[str] = None) -> dict:
-    raw = chat(_extract_prompt(text), json_mode=True, temperature=0.0, model=model, max_tokens=8000)
+def _extract_json(text: str, model: Optional[str] = None,
+                  config: Optional["LLMConfig"] = None) -> dict:
+    raw = chat(_extract_prompt(text), json_mode=True, temperature=0.0,
+               model=model, max_tokens=24000, config=config)
     # 剥离可能的 markdown 代码围栏
     raw = raw.strip()
     if raw.startswith("```"):
@@ -308,9 +334,10 @@ def build_story(payload: dict) -> Story:
     )
 
 
-def extract_story(text: str, model: Optional[str] = None) -> Story:
-    """从一段叙事文本抽取一个 Story。model 可覆盖默认模型。"""
-    payload = _extract_json(text, model=model)
+def extract_story(text: str, model: Optional[str] = None,
+                  config: Optional["LLMConfig"] = None) -> Story:
+    """从一段叙事文本抽取一个 Story。model/config 可覆盖默认配置。"""
+    payload = _extract_json(text, model=model, config=config)
     return build_story(payload)
 
 

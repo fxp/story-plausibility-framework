@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>叙事合理性验证器 · Narrative Plausibility</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">◈</span>
+      <div>
+        <h1>叙事合理性验证器</h1>
+        <p class="sub">用你自己的 LLM API，从文本抽取剧情并做六维逻辑检验</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左栏：配置 + 输入 -->
+    <section class="col left">
+      <div class="card">
+        <div class="card-head">
+          <h2>① LLM API 配置</h2>
+          <span class="hint" title="Key 仅在本机后端用于本次请求，不落盘、不记录">🔒 仅本地</span>
+        </div>
+        <p class="note">支持任意 OpenAI 兼容端点（Ollama Cloud / 阿里云 Token Plan / OpenAI 等）。Key 仅在你的浏览器与本机后端之间使用，服务端不存储。</p>
+
+        <label>Base URL
+          <input id="base_url" type="text" placeholder="https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1" />
+        </label>
+        <label>Model
+          <input id="model" type="text" placeholder="deepseek-v4.1-flash" />
+        </label>
+        <label>API Key
+          <input id="api_key" type="password" placeholder="sk-... / your key" autocomplete="off" />
+        </label>
+        <div class="row2">
+          <label>Reasoning Effort
+            <select id="reasoning_effort">
+              <option value="">默认</option>
+              <option value="none" selected>none（关闭思考，更快）</option>
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+            </select>
+          </label>
+          <label class="checkline">
+            <input id="remember" type="checkbox" /> 记住配置（本机浏览器）
+          </label>
+        </div>
+        <details class="adv">
+          <summary>高级：额外请求参数 (JSON)</summary>
+          <input id="extra" type="text" placeholder='例如 {"enable_thinking": false}' />
+        </details>
+
+        <div class="actions">
+          <button id="btn-test" class="btn ghost">测试连接</button>
+          <span id="test-status" class="status"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>② 待分析文本</h2></div>
+        <label>标题
+          <input id="title" type="text" placeholder="例如：The Time Machine" />
+        </label>
+        <label>正文（粘贴小说/故事片段，或整章/整本）
+          <textarea id="text" rows="12" placeholder="在此粘贴叙事文本……"></textarea>
+        </label>
+        <div class="row2">
+          <label>抽取模式
+            <select id="mode">
+              <option value="auto" selected>自动（短→单次，长→有状态分块）</option>
+              <option value="single">单次抽取（短文本）</option>
+              <option value="stateful">有状态分块（长文本/整本书，可断点续跑）</option>
+            </select>
+          </label>
+          <label>分块大小（字符）
+            <input id="max_chars" type="number" value="8000" min="1000" step="1000" />
+          </label>
+        </div>
+        <div class="actions">
+          <button id="btn-run" class="btn primary">开始分析</button>
+          <button id="btn-clear" class="btn ghost">清空结果</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右栏：结果 -->
+    <section class="col right">
+      <div class="card result-card">
+        <div class="card-head"><h2>③ 分析结果</h2></div>
+        <div id="progress-wrap" class="progress-wrap hidden">
+          <div class="progress"><div id="progress-bar" class="progress-bar"></div></div>
+          <div id="progress-text" class="progress-text"></div>
+        </div>
+        <div id="conclusion" class="conclusion hidden"></div>
+
+        <div id="stats" class="stats hidden">
+          <div class="stat"><span id="st-char">0</span><label>角色</label></div>
+          <div class="stat"><span id="st-event">0</span><label>事件</label></div>
+          <div class="stat"><span id="st-error">0</span><label>硬伤</label></div>
+          <div class="stat"><span id="st-warn">0</span><label>警告</label></div>
+        </div>
+
+        <div id="categories-wrap" class="hidden">
+          <h3>残余归因（抽取 artifact）</h3>
+          <div id="categories" class="chips"></div>
+        </div>
+
+        <div id="review-wrap" class="hidden">
+          <h3>需人工复核的疑点</h3>
+          <table id="review-table">
+            <thead><tr><th>事件</th><th>代码</th><th>说明</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <details id="violations-wrap" class="hidden">
+          <summary>全部检验条目</summary>
+          <ul id="violations" class="violist"></ul>
+        </details>
+
+        <div id="empty" class="empty">结果将显示在这里。</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    基于 FRAN 形式化叙事分析框架 · 一致性 / 因果 / 动机 / 认知 / 数值时间 / 概念分类
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

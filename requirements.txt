@@ -1,0 +1,6 @@
+# Web App 依赖
+flask>=3.0
+
+# 可选：完整性/高级检验所需
+# z3-solver
+# jieba
